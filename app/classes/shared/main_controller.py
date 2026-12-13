@@ -38,6 +38,7 @@ from app.classes.helpers.brand_helpers import resolve_brand_paths
 from app.classes.helpers.helpers import Helpers, TERMINAL_ANSI_ARGS
 from app.classes.helpers.file_helpers import FileHelpers
 from app.classes.shared.import_helper import ImportHelpers
+from app.classes.servers import pumpkin as pumpkin_server
 from app.classes.big_bucket.bigbucket import BigBucket
 from app.classes.shared.websocket_manager import WebSocketManager
 
@@ -455,6 +456,10 @@ class Controller:
             monitoring_port = data["hytale_monitoring_data"]["port"] + 3
             monitoring_host = data["hytale_monitoring_data"]["host"]
             monitoring_type = "hytale"
+        elif data["monitoring_type"] == "pumpkin":
+            monitoring_port = data["pumpkin_monitoring_data"]["port"]
+            monitoring_host = data["pumpkin_monitoring_data"]["host"]
+            monitoring_type = "pumpkin"
         elif data["monitoring_type"] == "steam_cmd":
             monitoring_port = data["steam_cmd_monitoring_data"]["port"]
             monitoring_host = data["steam_cmd_monitoring_data"]["host"]
@@ -574,6 +579,26 @@ class Controller:
             )
 
             server_command = create_data.get("command", server_command)
+        elif data["create_type"] == "pumpkin":
+            if root_create_data["create_type"] == "import_server":
+                server_file = create_data["executable"]
+                if Helpers.is_os_windows():
+                    server_command = (
+                        f'"{os.path.join(new_server_path, server_file)}"'
+                    )
+                else:
+                    server_command = f"./{server_file}"
+            else:
+                server_file = pumpkin_server.get_executable_name()
+                full_exe_path = os.path.join(new_server_path, server_file)
+                if Helpers.is_os_windows():
+                    server_command = f'"{full_exe_path}"'
+                else:
+                    server_command = f"./{server_file}"
+                pumpkin_server.write_initial_config(
+                    new_server_path, java_port=int(monitoring_port)
+                )
+            server_command = create_data.get("command", server_command)
         elif data["create_type"] == "steam_cmd":
             server_file = "steamcmd.exe"
             full_jar_path = os.path.join(new_server_path, server_file)
@@ -610,6 +635,7 @@ class Controller:
         default_log_locations = {
             "minecraft_java": "./logs/latest.log",
             "hytale": "./logs/*_server.log",
+            "pumpkin": "./logs/latest.log",
         }
         log_location = data.get("log_location", "")
         if log_location == "":
@@ -701,6 +727,40 @@ class Controller:
                 ServersController.set_import(new_server_id)
                 self.import_helper.download_install_threaded_hytale(
                     new_server_path, new_server_id
+                )
+            elif root_create_data["create_type"] == "import_server":
+                ServersController.set_import(new_server_id)
+                full_exe_path = os.path.join(new_server_path, create_data["executable"])
+                existing_archive_path = self.file_helper.get_absolute_path(
+                    IMPORT_PATH, create_data["archive_name"]
+                )
+                if not self.helper.is_path_within(
+                    IMPORT_PATH, Path(existing_archive_path).resolve()
+                ):
+                    return logger.error(TRAVERSAL_ERROR)
+                self.import_helper.import_zipped_server(
+                    existing_archive_path,
+                    new_server_path,
+                    create_data["archive_internal_path"],
+                    monitoring_port,
+                    new_server_id,
+                    data["create_type"],
+                    full_exe_path,
+                )
+        elif data["create_type"] == "pumpkin":
+            if root_create_data["create_type"] == "download_exe":
+                pumpkin_version = create_data.get("version", "latest") or "latest"
+                server_obj = self.servers.get_server_obj(new_server_id)
+                server_obj.executable_update_url = pumpkin_server.build_update_url(
+                    pumpkin_version
+                )
+                self.servers.update_server(server_obj)
+                ServersController.set_import(new_server_id)
+                self.import_helper.download_install_threaded_pumpkin(
+                    new_server_path,
+                    new_server_id,
+                    version=pumpkin_version,
+                    executable_name=server_file,
                 )
             elif root_create_data["create_type"] == "import_server":
                 ServersController.set_import(new_server_id)

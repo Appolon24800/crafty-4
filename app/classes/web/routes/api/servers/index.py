@@ -93,6 +93,7 @@ new_server_schema = {
                 "minecraft_java",
                 "minecraft_bedrock",
                 "hytale",
+                "pumpkin",
                 "steam_cmd",
                 "none",
             ],
@@ -175,6 +176,31 @@ new_server_schema = {
                 },
             },
         },
+        "pumpkin_monitoring_data": {
+            "title": "Pumpkin MC monitoring data",
+            "type": "object",
+            "required": ["host", "port"],
+            "properties": {
+                "host": {
+                    "title": "Host",
+                    "type": "string",
+                    "default": "127.0.0.1",
+                    "examples": ["127.0.0.1"],
+                    "minLength": 1,
+                    "error": "typeString",
+                    "fill": True,
+                },
+                "port": {
+                    "title": "Port",
+                    "type": "integer",
+                    "examples": [25565],
+                    "default": 25565,
+                    "minimum": 0,
+                    "error": "typeIntMinVal0",
+                    "fill": True,
+                },
+            },
+        },
         "create_type": {
             # This is only used for creation, this is not saved in the db
             "title": "Server creation type",
@@ -184,6 +210,7 @@ new_server_schema = {
                 "minecraft_java",
                 "minecraft_bedrock",
                 "hytale",
+                "pumpkin",
                 "steam_cmd",
                 "custom",
             ],
@@ -637,6 +664,114 @@ new_server_schema = {
                 },
             ],
         },
+        "pumpkin_create_data": {
+            "title": "Pumpkin MC creation data",
+            "type": "object",
+            "required": ["create_type"],
+            "properties": {
+                "create_type": {
+                    "title": "Creation type",
+                    "type": "string",
+                    "default": "download_exe",
+                    "enum": ["download_exe", "import_server"],
+                    "error": "enumErr",
+                    "fill": True,
+                },
+                "download_exe_create_data": {
+                    "title": "Download Pumpkin binary data",
+                    "type": "object",
+                    "error": "enumErr",
+                    "fill": True,
+                    "properties": {
+                        "version": {
+                            "title": "Release channel or tag",
+                            "type": "string",
+                            "default": "latest",
+                            "examples": ["latest", "nightly", "canary"],
+                            "minLength": 1,
+                            "error": "typeString",
+                            "fill": True,
+                        },
+                    },
+                },
+                "import_server_create_data": {
+                    "title": "Import Pumpkin server data",
+                    "type": "object",
+                    "error": "enumErr",
+                    "fill": True,
+                    "required": [
+                        "archive_name",
+                        "archive_internal_path",
+                        "executable",
+                    ],
+                    "properties": {
+                        "archive_name": {
+                            "title": IMPORT_TITLE,
+                            "description": IMPORT_DESCRIPTION,
+                            "type": "string",
+                            "examples": [ZIP_NAME_EXAMPLE],
+                            "minLength": 1,
+                            "error": "typeString",
+                            "fill": True,
+                        },
+                        "archive_internal_path": {
+                            "title": ARCHIVE_PATH_TITLE,
+                            "description": ARCHIVE_PATH_DESCRIPTION,
+                            "type": "string",
+                            "examples": ["", ARCHIVE_PATH_EXAMPLE],
+                            "minLength": 0,
+                            "error": "typeString",
+                            "fill": True,
+                        },
+                        "executable": {
+                            "title": "Executable File",
+                            "description": "File Crafty should execute on server launch",
+                            "type": "string",
+                            "examples": ["pumpkin", "pumpkin.exe"],
+                            "minLength": 1,
+                            "error": "typeString",
+                            "fill": True,
+                        },
+                        "command": {
+                            "title": "Command",
+                            "type": "string",
+                            "examples": ["./pumpkin"],
+                            "minLength": 1,
+                            "error": "typeString",
+                            "fill": True,
+                        },
+                    },
+                },
+            },
+            "allOf": [
+                {
+                    "$comment": "If..then section",
+                    "allOf": [
+                        {
+                            "if": {
+                                "properties": {
+                                    "create_type": {"const": "import_server"}
+                                }
+                            },
+                            "then": {"required": ["import_server_create_data"]},
+                        },
+                        {
+                            "if": {
+                                "properties": {"create_type": {"const": "download_exe"}}
+                            },
+                            "then": {"required": ["download_exe_create_data"]},
+                        },
+                    ],
+                },
+                {
+                    "title": "Only one creation data",
+                    "oneOf": [
+                        {"required": ["import_server_create_data"]},
+                        {"required": ["download_exe_create_data"]},
+                    ],
+                },
+            ],
+        },
         "steam_cmd_create_data": {
             "title": "SteamCMD creation data",
             "type": "object",
@@ -856,6 +991,10 @@ new_server_schema = {
                     "then": {"required": ["hytale_create_data"]},
                 },
                 {
+                    "if": {"properties": {"create_type": {"const": "pumpkin"}}},
+                    "then": {"required": ["pumpkin_create_data"]},
+                },
+                {
                     "if": {"properties": {"create_type": {"const": "custom"}}},
                     "then": {"required": ["custom_create_data"]},
                 },
@@ -879,6 +1018,10 @@ new_server_schema = {
                     "if": {"properties": {"monitoring_type": {"const": "hytale"}}},
                     "then": {"required": ["hytale_monitoring_data"]},
                 },
+                {
+                    "if": {"properties": {"monitoring_type": {"const": "pumpkin"}}},
+                    "then": {"required": ["pumpkin_monitoring_data"]},
+                },
                 # end require monitoring data
             ],
         },
@@ -889,6 +1032,7 @@ new_server_schema = {
                 {"required": ["minecraft_bedrock_create_data"]},
                 {"required": ["steam_cmd_create_data"]},
                 {"required": ["hytale_create_data"]},
+                {"required": ["pumpkin_create_data"]},
                 {"required": ["custom_create_data"]},
             ],
         },
@@ -899,6 +1043,7 @@ new_server_schema = {
                 {"required": ["minecraft_bedrock_monitoring_data"]},
                 {"required": ["steam_cmd_monitoring_data"]},
                 {"required": ["hytale_monitoring_data"]},
+                {"required": ["pumpkin_monitoring_data"]},
                 {"properties": {"monitoring_type": {"const": "none"}}},
             ],
         },

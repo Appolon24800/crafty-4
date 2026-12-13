@@ -17,7 +17,7 @@ from app.classes.shared.main_models import DatabaseShortcuts
 
 from app.classes.remote_stats.stats import Stats
 
-from app.classes.servers import hytale
+from app.classes.servers import hytale, pumpkin
 
 from app.classes.models.servers import HelperServers
 from app.classes.models.users import HelperUsers, ApiKeys
@@ -624,6 +624,8 @@ class ServersController(metaclass=Singleton):
         match server_type:
             case "hytale":
                 return hytale.get_banned_players(server_path)
+            case "pumpkin":
+                return pumpkin.get_banned_players(server_path)
             case _:
                 return ServersController._get_minecraft_banned_players(server_path)
 

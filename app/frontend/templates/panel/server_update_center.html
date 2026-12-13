@@ -60,9 +60,9 @@
                                 {% include "../panel/parts/big_bucket_wiz.html" %}
                                 {% end %}
                             </div>
-                            <div id="advanced" class="d-none form-adapability">
+                            <div id="advanced" class="{% if data['server_stats']['server_type'] != 'pumpkin' %}d-none {% end %}form-adapability">
                                 {% if data['super_user'] %}
-                                {% if data['server_stats']['server_type'] == "minecraft-java" %}
+                                {% if data['server_stats']['server_type'] == "minecraft-java" or data['server_stats']['server_type'] == "pumpkin" %}
                                 <div class="form-group">
                                     <label for="executable_update_url">{{ translate('serverConfig', 'exeUpdateURL',
                                         data['lang']) }}
@@ -100,7 +100,7 @@
                                     <h4 class="card-title text-center">Update Information
                                     </h4>
                                     <blockquote class="blockquote">
-                                        {% if data['server_stats']['server_type'] == "minecraft-java" %}
+                                        {% if data['server_stats']['server_type'] == "minecraft-java" or data['server_stats']['server_type'] == "pumpkin" %}
                                         <div class="form-group">
                                             <div class="custom-control custom-switch">
                                                 <input type="checkbox" class="custom-control-input" id="update_watcher"

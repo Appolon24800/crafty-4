@@ -1,0 +1,348 @@
+{% extends ../base.html %}
+
+{% block title %}Crafty Controller - {{ translate('serverWizard', 'newServer', data['lang']) }}{% end %}
+<meta http-equiv="Pragma" content="no-cache">
+{% block content %}
+<link rel="stylesheet" href="../../static/assets/css/vendors/bootstrap-select-1.13.18.css">
+<div class="content-wrapper" id="creation-wrapper"
+  data-importing="{{translate('serverWizard', 'importing', data['lang'])}}"
+  data-downloading="{{translate('serverWizard', 'downloading', data['lang'])}}"
+  data-bePatient="{{translate('serverWizard', 'bePatient', data['lang'])}}">
+  <ul class="nav nav-pills tab-simple-styled " role="tablist">
+    <li class="nav-item term-nav-item">
+      <a class="nav-link" href="/server/step1" role="tab" aria-selected="false">
+        <i class="ph-fill ph-file-text"></i>Minecraft-Java</a>
+    </li>
+    <li class="nav-item term-nav-item">
+      <a class="nav-link" href="/server/bedrock_step1" role="tab" aria-selected="false">
+        <i class="ph-fill ph-file-text"></i>Minecraft-Bedrock</a>
+    </li>
+    <li class="nav-item term-nav-item">
+      <a class="nav-link" href="/server/hytale_step1" role="tab" aria-selected="false">
+        <i class="ph-fill ph-file-text"></i>Hytale</a>
+    </li>
+    <li class="nav-item term-nav-item">
+      <a class="nav-link active" href="/server/pumpkin_step1" role="tab" aria-selected="true">
+        <i class="ph-fill ph-file-text"></i>Pumpkin MC</a>
+    </li>
+    {% if data.get("experimental") %}
+    <li class="nav-item term-nav-item">
+      <a class="nav-link" href="/server/steam_cmd_step1" role="tab" aria-selected="false">
+        <i class="ph-fill ph-file-text"></i>Steam-CMD&nbsp;<span id="steam-badge"
+          title="{{translate('serverWizard', 'experimentalFeature', data['lang'])}}" class="text-primary"><i
+            class="ph ph-flask"></i></span></a>
+    </li>
+    {% end %}
+  </ul>
+  <div class="d-none" id="overlay" onclick="hide(event)"></div>
+  <div class="row">
+    <div class="col-sm-6 grid-margin stretch-card">
+      <div class="card">
+        <div class="card-body">
+
+          <h4>{{ translate('serverWizard', 'newServer', data['lang']) }} (Pumpkin MC)</h4>
+          <br />
+
+          <form method="post" id="download_exe" name="create_server" class="server-wizard">
+            {% if data["server_api"] and data["online"] %}
+            <fieldset>
+              {% else %}
+              <fieldset disabled="disabled">
+                {% end %}
+                <div class="form-group">
+                  <label for="server_name">{{ translate('serverWizard', 'serverName', data['lang']) }}</label>
+                  <input type="text" class="form-control" id="server_name" name="name"
+                    placeholder="{{ translate('serverWizard', 'myNewServer', data['lang']) }}" required>
+                </div>
+
+                <div class="form-group">
+                  <label for="pumpkin_version">Pumpkin MC Release</label>
+                  <select class="form-control form-control-lg select-css" id="pumpkin_version" name="version" required>
+                    <option value="latest" selected>Latest Stable Release</option>
+                    <option value="nightly">Nightly Build</option>
+                    <option value="canary">Canary Build</option>
+                    {% for rel in data.get("pumpkin_releases", []) %}
+                    {% if rel["tag_name"] not in ("nightly", "canary") %}
+                    <option value="{{ rel['tag_name'] }}">{{ rel['name'] }} ({{ rel['tag_name'] }})</option>
+                    {% end %}
+                    {% end %}
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label for="pumpkin_port">{{ translate('serverWizard', 'serverPort', data['lang']) }} <small> - Java Edition (default 25565)</small></label>
+                  <input type="number" class="form-control" id="pumpkin_port" name="port" value="25565" step="1" min="1"
+                    max="65535" required>
+                </div>
+
+                <div class="form-group">
+                  <p class="mb-0 p-0" aria-expanded="true">{{ translate('serverWizard', 'addRole', data['lang']) }}
+                    <small class="text-none"> - {{ translate('serverWizard', 'autoCreate', data['lang']) }}</small>
+                  </p>
+                  {% include "../panel/parts/role_select.html" %}
+                </div>
+                <button type="submit" class="btn btn-primary mr-2">{{ translate('serverWizard',
+                  'buildServer',
+                  data['lang']) }}</button>
+                <button type="reset" class="btn btn-danger mr-2">{{ translate('serverWizard', 'resetForm', data['lang'])
+                  }}</button>
+              </fieldset>
+              {% if not data["online"] %}
+              <div class="api-alert">
+                <p><i class="ph-fill ph-warning"></i>&nbsp;{{ translate('error', 'noInternet', data['lang']) }}
+                </p>
+              </div>
+              {% end %}
+          </form>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-6 grid-margin stretch-card">
+      <div class="card">
+        <div class="card-body">
+
+          <h4>{{ translate('serverWizard', 'uploadZip', data['lang']) }}</h4>
+          <br />
+          <p class="card-description">
+
+          <form name="zip" id="import-upload" method="post" class="server-wizard">
+
+            <div class="form-group">
+              <label for="server_name_upload">{{ translate('serverWizard', 'serverName', data['lang']) }}</label>
+              <input type="text" class="form-control" id="server_name_upload" name="name" value=""
+                placeholder="{{ translate('serverWizard', 'myNewServer', data['lang']) }}" required>
+            </div>
+
+            <div class="form-group">
+              <label for="file">Server Upload</label>
+              <div id="upload_input" class="input-group">
+                <div class="custom-file">
+                  <input type="file" multiple="false" class="custom-file-input" id="file" name="file" required>
+                  <label id="fileLabel" class="custom-file-label" for="file">{{ translate('serverWizard',
+                    'labelZipFile', data['lang']) }}</label>
+                </div>
+                <div class="input-group-append">
+                  <button type="button" class="btn btn-info upload-button" id="upload-button"
+                    onclick="uploadFile('import')" disabled>{{ translate('serverWizard',
+                    'uploadButton', data['lang']) }}</button>
+                </div>
+              </div>
+            </div>
+            <div id="lower_half" class="d-none"
+              data-loading='{{translate("serverFiles", "loadingRecords", data["lang"])}}'>
+              <div class="form-group">
+                <label for="root_upload_button">{{ translate('serverWizard', 'selectRoot', data['lang']) }} <small>{{
+                    translate('serverWizard', 'explainRoot', data['lang']) }}</small></label>
+                <br>
+                <button class="btn btn-primary mr-2" id="root_upload_button" type="button">{{
+                  translate('serverWizard', 'clickRoot', data['lang']) }}</button>
+              </div>
+
+              <div class="form-group">
+                <label for="server_jar">{{ translate('serverWizard', 'serverJar', data['lang']) }}</label>
+                <input type="text" class="form-control" id="server_jar" name="server_jar" value="pumpkin"
+                  placeholder="pumpkin" required>
+              </div>
+
+              <h4 class="card-title">{{ translate('serverWizard', 'quickSettings', data['lang']) }} <small
+                  class="text-none"> - {{ translate('serverWizard', 'quickSettingsDescription',
+                  data['lang']) }}</small></h4>
+              <hr>
+
+              <div class="form-group">
+                <label for="port4">{{ translate('serverWizard', 'serverPort', data['lang']) }} <small> - {{
+                    translate('serverWizard', 'defaultPort', data['lang']) }}</small></label>
+                <input type="number" class="form-control" id="port4" name="port" value="25565" step="1" min="1"
+                  max="65535" required>
+              </div>
+
+              <div class="form-group">
+                <p class="mb-0 p-0" aria-expanded="true">{{ translate('serverWizard', 'addRole', data['lang'])
+                  }}
+                  <small class="text-none"> - {{ translate('serverWizard', 'autoCreate',
+                    data['lang']) }}</small>
+                </p>
+                {% include "../panel/parts/role_select.html" %}
+              </div>
+              <div class="modal fade" id="dir_upload_select" tabindex="-1" role="dialog" aria-labelledby="dir_select"
+                aria-hidden="true">
+                <div class="modal-dialog" role="document">
+                  <div class="modal-content">
+                    <div class="modal-header">
+                      <h5 class="modal-title" id="exampleModalLongTitle">{{ translate('serverWizard',
+                        'selectZipDir', data['lang']) }}</h5>
+                      <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                      </button>
+                    </div>
+                    <div class="modal-body">
+                      <div class="tree-ctx-item overflow-scroll mh-75" id="main-tree-div" data-path="">
+                        <input type="radio" class="root-input" id="main-tree-input-upload" name="root_path" value=""
+                          checked>
+                        <span id="main-tree" class="files-tree-title tree-caret-down root-dir" data-path="">
+                          <i class="ph-fill ph-folder"></i>
+                          <i class="ph-fill ph-folder-open"></i>
+                          {{ translate('serverFiles', 'files', data['lang']) }}
+                        </span>
+                        </input>
+                      </div>
+                    </div>
+                    <div class="modal-footer">
+                      <button type="button" class="btn btn-secondary" data-dismiss="modal">{{
+                        translate('serverWizard', 'close', data['lang']) }}</button>
+                      <button type="button" id="modal-okay" data-dismiss="modal" class="btn btn-primary">{{
+                        translate('serverWizard', 'save', data['lang']) }}</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <button id="upload_submit" type="submit" title="You must select server root dir first" disabled
+                class="btn btn-primary mr-2">{{ translate('serverWizard', 'importServerButton', data['lang'])
+                }}</button>
+              <button type="button" class="btn btn-danger mr-2 tree-reset">{{ translate('serverWizard', 'resetForm',
+                data['lang'])
+                }}</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<link rel="stylesheet" href="/static/assets/css/partial/crafty-wizard.css">
+
+{% end %}
+
+{% block js%}
+<script src="../../static/assets/js/shared/upload.js"></script>
+<script>
+  $(".tree-reset").on("click", function () {
+    location.href = "/server/pumpkin_step1";
+  });
+
+  function wait_msg(importing) {
+    bootbox.alert({
+      title: importing ? `${$("#creation-wrapper").attr("data-importing")}` : `${$("#creation-wrapper").attr("data-downloading")}`,
+      message: `<i class="ph-fill ph-cloud-arrow-down"></i> ${$("#creation-wrapper").attr("data-bePatient")}`,
+      className: "waitMsg",
+    });
+  }
+
+  $('#file').change(function () {
+    if ($('#file').val()) {
+      $('#upload-button').prop("disabled", false);
+      document.getElementById("fileLabel").innerHTML = $('#file').val().split('\\').pop().split('/').pop();
+    }
+  });
+
+  function replacer(key, value) {
+    if (key === "roles" || key === "archive_internal_path" || key === "version" || key === "host") {
+      return value;
+    }
+    if (key != "ignored_exits") {
+      if (typeof value == "boolean") {
+        return value;
+      } else {
+        return (isNaN(value) ? value : +value);
+      }
+    } else {
+      return value;
+    }
+  }
+
+  function calcRoles() {
+    var combinedValues = [];
+    $('.roles_select').each(function () {
+      var selectedValues = $(this).val();
+      if (selectedValues) {
+        combinedValues = combinedValues.concat(selectedValues);
+      }
+    });
+    return combinedValues;
+  }
+
+  async function send_server(data) {
+    let token = getCookie("_xsrf");
+    let res = await fetch(`/api/v2/servers/`, {
+      method: 'POST',
+      headers: {
+        'X-XSRFToken': token
+      },
+      body: data,
+    });
+    let responseData = await res.json();
+    if (responseData.status === "ok") {
+      window.location.href = '/panel/dashboard';
+    } else {
+      $('.bootbox-close-button').click();
+      bootbox.alert({
+        title: responseData.error,
+        message: responseData.error_data
+      });
+    }
+  }
+
+  $(document).ready(function () {
+    $("#download_exe").on("submit", async function (e) {
+      wait_msg(false);
+      e.preventDefault();
+      let form = document.getElementById("download_exe");
+      let formData = new FormData(form);
+      let formDataObject = Object.fromEntries(formData.entries());
+      let send_data = {
+        "name": formDataObject.name,
+        "roles": calcRoles(),
+        "monitoring_type": "pumpkin",
+        "pumpkin_monitoring_data": {
+          "host": "127.0.0.1",
+          "port": formDataObject.port
+        },
+        "create_type": "pumpkin",
+        "pumpkin_create_data": {
+          "create_type": "download_exe",
+          "download_exe_create_data": {
+            "version": formDataObject.version
+          }
+        }
+      };
+      let formDataJsonString = JSON.stringify(send_data, replacer);
+      send_server(formDataJsonString);
+    });
+
+    $("#import-upload").on("submit", async function (e) {
+      wait_msg(true);
+      e.preventDefault();
+      let form = document.getElementById("import-upload");
+      let formData = new FormData(form);
+      let formDataObject = Object.fromEntries(formData.entries());
+      var checkedRadio = $('.root-input:checked');
+      let zip_root_path = "";
+      if (checkedRadio.length > 0) {
+        zip_root_path = checkedRadio.val();
+      }
+      let send_data = {
+        "name": formDataObject.name,
+        "roles": calcRoles(),
+        "monitoring_type": "pumpkin",
+        "pumpkin_monitoring_data": {
+          "host": "127.0.0.1",
+          "port": formDataObject.port
+        },
+        "create_type": "pumpkin",
+        "pumpkin_create_data": {
+          "create_type": "import_server",
+          "import_server_create_data": {
+            "archive_name": $("#file-uploaded").val(),
+            "archive_internal_path": zip_root_path,
+            "executable": formDataObject.server_jar
+          }
+        }
+      };
+      let formDataJsonString = JSON.stringify(send_data, replacer);
+      send_server(formDataJsonString);
+    });
+  });
+</script>
+<script type="text/javascript" src="../../static/assets/js/shared/root-dir.js"></script>
+<script src="../../static/assets/js/shared/bootstrap-select-1.13.18.js"></script>
+{% end %}

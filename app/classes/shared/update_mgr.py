@@ -6,6 +6,7 @@ from pathlib import Path
 import requests
 
 from app.classes.installers.hytale import InstallerResult
+from app.classes.servers import pumpkin as pumpkin_server
 from app.classes.steamcmd.steamcmd import SteamCMD
 
 logger = logging.getLogger(__name__)
@@ -78,6 +79,22 @@ class UpdateManager:
             logger.critical(f"Failed to download bedrock executable for update \n{e}")
         return downloaded
 
+    def update_pumpkin(
+        self,
+        server_path: Path,
+        server_id: uuid.UUID,
+        current_executable: Path,
+        update_url: str = "",
+    ) -> bool:
+        """Update a Pumpkin MC server binary from GitHub Releases."""
+        version = update_url.strip() if update_url else "latest"
+        return self.import_helper.run_pumpkin_install(
+            server_path,
+            server_id,
+            version=version,
+            executable_name=Path(current_executable).name,
+        )
+
     def check_server_version(self, settings: dict):
         if not settings.get("update_watcher"):
             logger.debug("User has update watcher turned off. Killing out of function")
@@ -91,6 +108,15 @@ class UpdateManager:
                 )
             )
         )
+        if settings.get("type") == "pumpkin":
+            remote_hash = pumpkin_server.get_remote_sha256(
+                str(settings.get("executable_update_url") or "latest")
+            )
+            if not remote_hash:
+                self.update_available = False
+                return
+            self.update_available = remote_hash.lower() != str(current_hash).lower()
+            return
         url_pattern = (
             r"^https:\/\/"
             r"(www\.)?"

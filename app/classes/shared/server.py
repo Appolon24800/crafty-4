@@ -38,6 +38,7 @@ from app.classes.models.users import HelperUsers
 from app.classes.remote_stats.nitrado_ping import NitradoPing
 from app.classes.remote_stats.ping import ping, ping_server, resolve_ping_mode
 from app.classes.remote_stats.stats import Stats
+from app.classes.servers import pumpkin as pumpkin_server
 from app.classes.shared.console import Console
 from app.classes.shared.null_writer import NullWriter
 from app.classes.shared.update_mgr import UpdateManager
@@ -515,8 +516,11 @@ class ServerInstance:
                 stderr=subprocess.STDOUT,
             )
         except Exception as ex:
-            # Checks for java on initial fail
-            if not self.helper.detect_java():
+            # Checks for java on initial fail (only for Java-based servers)
+            if (
+                self.settings.get("type") != "pumpkin"
+                and not self.helper.detect_java()
+            ):
                 if user_id:
                     WebSocketManager().broadcast_user(
                         user_id,
@@ -822,7 +826,7 @@ class ServerInstance:
         )
 
         match HelperServers.get_server_type_by_id(self.server_id):
-            case "minecraft-java" | "hytale":
+            case "minecraft-java" | "hytale" | "pumpkin":
                 self.do_generic_start(user_id, user_lang)
             case "minecraft-bedrock":
                 self.do_minecraft_bedrock_start(user_id, user_lang)
@@ -1569,6 +1573,13 @@ class ServerInstance:
                 )
                 downloaded = result is InstallerResult.SUCCESS
                 failure_key = FAILURE_TRANSLATION_KEYS.get(result)
+            case "pumpkin":
+                downloaded = self.update_manager.update_pumpkin(
+                    self.settings["path"],
+                    self.server_id,
+                    current_executable,
+                    self.settings.get("executable_update_url", ""),
+                )
             case "steam_cmd":
                 downloaded = self.update_manager.update_steam_cmd(self.settings["path"])
             case "minecraft-bedrock":  # Bedrock if nothing else
@@ -1747,6 +1758,11 @@ class ServerInstance:
             case "minecraft-java":
                 game_port = self._get_mc_java_port()
 
+            case "pumpkin":
+                game_port = pumpkin_server.get_game_port(
+                    self.settings["path"], game_port
+                )
+
         self._game_port_cache = game_port
         return game_port
 
@@ -1840,7 +1856,7 @@ class ServerInstance:
         server_port = server["server_port"]
 
         logger.debug(f"Pinging {internal_ip} on port {server_port}")
-        if server_type == "minecraft-java":
+        if server_type in ("minecraft-java", "pumpkin"):
             int_mc_ping = ping(internal_ip, int(server_port))
 
             ping_data = {}

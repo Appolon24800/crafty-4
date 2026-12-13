@@ -6,6 +6,7 @@ import tornado.escape
 from app.classes.big_bucket.steamcmd import SteamCMD, OS
 from app.classes.models.crafty_permissions import EnumPermissionsCrafty
 from app.classes.helpers.helpers import Helpers
+from app.classes.servers import pumpkin as pumpkin_server
 from app.classes.shared.main_models import DatabaseShortcuts
 from app.classes.web.base_handler import BaseHandler
 
@@ -208,6 +209,17 @@ class ServerHandler(BaseHandler):
                 return
             page_data["server_api"] = True
             template = "server/hytale_wizard.html"
+
+        if page == "pumpkin_step1":
+            if not superuser and not self.controller.crafty_perms.can_create_server(
+                exec_user["user_id"]
+            ):
+                self.redirect(SERVER_CREATOR_ERROR)
+                return
+            releases = pumpkin_server.get_releases(limit=15, timeout=5)
+            page_data["pumpkin_releases"] = releases
+            page_data["server_api"] = True
+            template = "server/pumpkin_wizard.html"
 
         self.render(
             template,

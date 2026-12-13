@@ -18,6 +18,7 @@ from app.classes.installers.hytale import (
     HytaleInstaller,
     InstallerResult,
 )
+from app.classes.installers.pumpkin import PumpkinInstaller
 from app.classes.models.server_permissions import PermissionsServers
 from app.classes.models.users import HelperUsers
 
@@ -37,6 +38,9 @@ class ImportHelpers:
             self.helper, ServersController, WebSocketManager
         )
         self.hytale_installer = HytaleInstaller(
+            self.helper, self.file_helper, WebSocketManager
+        )
+        self.pumpkin_installer = PumpkinInstaller(
             self.helper, self.file_helper, WebSocketManager
         )
 
@@ -284,6 +288,70 @@ class ImportHelpers:
             result = InstallerResult.FAILED
         ServersController.finish_import(server_id)
         return result
+
+    def download_install_threaded_pumpkin(
+        self, path, new_id, version="latest", executable_name=None
+    ):
+        download_thread = threading.Thread(
+            target=self._download_install_pumpkin,
+            daemon=True,
+            args=(path, new_id, version, executable_name),
+            name=f"{new_id}_download",
+        )
+        download_thread.start()
+
+    def _download_install_pumpkin(
+        self,
+        server_path: str | Path,
+        new_id: uuid.UUID,
+        version: str = "latest",
+        executable_name: str | None = None,
+    ):
+        success = self.run_pumpkin_install(
+            server_path, new_id, version=version, executable_name=executable_name
+        )
+        if success:
+            WebSocketManager().broadcast_to_server_users(
+                new_id, "notification", "Executable download finished"
+            )
+            WebSocketManager().broadcast_to_server_users(
+                new_id, "send_start_reload", {}
+            )
+            return
+        for user_id in PermissionsServers.get_server_user_list(new_id):
+            WebSocketManager().broadcast_user(
+                user_id,
+                "send_error",
+                {
+                    "error": self.helper.translation.translate(
+                        "error",
+                        "pumpkinDownloadFailed",
+                        HelperUsers.get_user_lang_by_id(user_id),
+                    )
+                },
+            )
+
+    def run_pumpkin_install(
+        self,
+        server_path: str | Path,
+        server_id: uuid.UUID,
+        version: str = "latest",
+        executable_name: str | None = None,
+        download_url: str | None = None,
+    ) -> bool:
+        try:
+            success = self.pumpkin_installer.install(
+                server_path,
+                server_id,
+                version=version,
+                executable_name=executable_name,
+                download_url=download_url,
+            )
+        except Exception:
+            logger.exception("Failed to install Pumpkin MC server %s", server_id)
+            success = False
+        ServersController.finish_import(server_id)
+        return success
 
     def download_threaded_exe(self, jar, server, version, path, server_id):
         update_thread = threading.Thread(

@@ -191,13 +191,21 @@ class StatsConverter:
 
             if is_gap:
                 # Preserve null for Chart.js line breaks
-                if "minecraft-java" in server_type or "hytale" in server_type:
+                if (
+                    "minecraft-java" in server_type
+                    or "hytale" in server_type
+                    or "pumpkin" in server_type
+                ):
                     players.append(None)
                 ram_percent.append(None)
                 ram_gb.append(None)
                 cpu.append(None)
             else:
-                if "minecraft-java" in server_type or "hytale" in server_type:
+                if (
+                    "minecraft-java" in server_type
+                    or "hytale" in server_type
+                    or "pumpkin" in server_type
+                ):
                     players.append(stat.get("online", 0))
                 ram_percent.append(stat.get("mem_percent", 0))
                 ram_gb.append(StatsConverter.bytes_to_gigabytes(stat.get("mem", 0)))
